@@ -1,67 +1,54 @@
-# CoMPEA
-Cognitive Power Metering and Predictions using Edge AI - Final Year Project (FYP) - Bachelors of Electrical Engineering
+# CoMPEA: solar monitoring and forecasting, from sensor to dashboard
 
-### Overview
-This project proposes an intelligent home solar system that uses machine learning techniques to predict future power generation and consumption in households. The system aims to optimize energy usage and reduce reliance on traditional power sources, leading to cost savings and decreased environmental impact. The system incorporates various sensors and meters to collect data on solar energy generation and weather conditions. This data is then fed into a machine learning algorithm to predict future power generation patterns depending on the weather conditions. The project implements a web-based interface that allows users to monitor their energy usage and control the system remotely. Results from the implementation of the system show an accuracy rate of over 90% in predicting power generation and consumption, leading to an improvement in overall energy efficiency.
+Sensor nodes on a 2 kW solar array, a controller that sheds load when supply falls short, a forecasting pipeline that retrained itself every week, and a dashboard for all of it. This was our final-year project in Electrical Engineering at NUST, Islamabad (2022–2023), by Nazeefa Muzammil, Usama Qadoos and Saad Zafar Khan.
 
-### Project Poster
-![Project Poster](./assets/poster.jpg)
+**[Case study](https://saadz-khan.github.io/work/solar-forecasting/)** · [Paper it led to (Frontiers in Physics, 2024)](https://doi.org/10.3389/fphy.2024.1439180) · [Poster](assets/poster.jpg) · [Slides](assets/presentation.pdf)
 
-The project is divided into two main components: Hardware and Software.
+![The dashboard: summary cards, forecast, consumption and load controls](assets/dashboard.jpg)
 
-### File Structure
-```
-final-year-project
-├── README.md
-├── LICENSE
-├── .gitignore
-├── hardware
-│   ├── README.md
-│   ├── weather-node
-│   │   ├── weather_node.ino
-│   │   └── README.md
-│   ├── generation-node
-│   │   ├── generation_node.ino
-│   │   └── README.md
-│   └── master-node
-│       ├── master_node.ino
-│       └── README.md
-└── software
-    ├── README.md
-    ├── auto-forecasting
-    │   └── (all files related to the auto-forecasting pipeline)
-    ├── consumption-pipeline
-    │   └── (all files related to the consumption pipeline)
-    ├── solar-power-dashboard
-    │   └── (all files related to the dashboard)
-    └── quantum-machine-learning
-        └── (all files related to the quantum machine learning work)
-```
+<sub>The dashboard, shown here with the public sample data listed below.</sub>
 
-### Hardware
-The hardware component of this project involves the use of Arduino and ESP based hardware to collect data on solar energy generation and weather conditions. This data is then processed and transmitted to a Firebase real-time database for further analysis. The hardware component is divided into three nodes: the Weather Node, the Generation Node, and the Master Node.
+## How it works
 
-- Weather Node: Responsible for measuring solar irradiation, temperature, and humidity. It uses a BH-1750 digital light sensor to measure solar irradiation, a DHT-22 sensor to measure temperature and humidity, an Arduino UNO microcontroller board to process the sensor data, and an NRF-24L01 wireless transceiver module to send the collected data to the Master Node.
+1. **Measure.** A weather node and a generation node report by radio to an ESP8266 master node, which writes the readings to a Firebase Realtime Database over Wi-Fi.
+2. **Balance.** A load-shedding node compares what the array generates with what four loads are drawing. When supply falls short, it switches off the lowest-priority load first, and turns loads back on when there is power to spare.
+3. **Forecast.** Every Monday, GitHub Actions loaded the data, retrained an LSTM and wrote the next day's forecast to Firebase. There was no training server to keep alive.
+4. **Show.** A React dashboard displays readings and forecasts, and lets a person take over the loads.
 
-- Generation Node: Connected to the on-grid inverter and monitors the power generation data. It uses an ACS-712 current sensor to measure the current output of solar panels, a ZMPT101B voltage sensor to measure the voltage output of solar panels, an Arduino Nano microcontroller board to process the sensor data, and an NRF-24L01 wireless transceiver module to send the collected data to the Master Node.
+| Node | Job | Parts |
+|---|---|---|
+| [Weather](hardware/weather_node) | Sunlight, temperature, humidity | Arduino Uno, BH1750, DHT22, nRF24L01 |
+| [Generation](hardware/generation_node) | Current and voltage at the inverter | Arduino Nano, ACS712, ZMPT101B, nRF24L01 |
+| [Load-shedding](hardware/loadshedding_node) | Measures four loads and switches them by priority | ESP8266, Arduino Uno, 4 × ACS712, relay module |
+| [Master](hardware/master_node) | Collects radio readings, sends them to Firebase | ESP8266, nRF24L01 |
 
-- Master Node: Receives the data transmitted from both the Weather Node and the Generation Node. It uses an ESP8266 Wi-Fi microcontroller to process and structure the received data, and an NRF-24L01 wireless transceiver module to receive data from the secondary nodes. The processed data is then uploaded to a Firebase real-time database.
+<p>
+  <img src="assets/master_node_actual.jpg" height="220" alt="The master node as built on perfboard">
+  <img src="assets/weather_node_actual.jpg" height="220" alt="The weather node as built on perfboard">
+</p>
 
-- Loadshedding Node: Monitors the loadshedding schedules and notifies the system about the scheduled power outages. It uses an RTC module to keep track of time, an Arduino Nano microcontroller board to process the schedule data, and an NRF-24L01 wireless transceiver module to send the schedule information to the Master Node.
+## What's in here
 
-With the addition of the Loadshedding Node, the system can consider the scheduled power outages and optimize energy usage accordingly, ensuring efficient utilization of available power during loadshedding periods.
+| Folder | Contents |
+|---|---|
+| [`hardware/`](hardware) | Firmware for the four nodes |
+| [`software/auto-forecasting/`](software/auto-forecasting) | Generation forecast: preprocessing, LSTM training, upload |
+| [`software/consumption-pipeline/`](software/consumption-pipeline) | Consumption forecast: LSTM and ARIMA |
+| [`software/solar-power-dashboard/`](software/solar-power-dashboard) | The React dashboard |
 
-### Software
-The software component of this project involves the use of machine learning techniques to predict future power generation and consumption patterns. It is divided into four main parts:
+## Data
 
-#### Auto-forecasting
-The Auto-forecasting pipeline predicts the daily yield of a solar power plant. It fetches the data from Firebase, preprocesses it, trains an LSTM model, evaluates its performance, and uploads the predicted data back to Firebase. The pipeline is set up to run automatically every Monday at midnight and can be triggered manually using GitHub Actions. For more details, refer to the README.md file in the auto-forecasting directory.
+The forecasting models were trained on public datasets, not on our array's own readings:
 
-#### Consumption Pipeline
-The Consumption pipeline forecasts electrical power consumption using a Long Short-Term Memory (LSTM) neural network and an AutoRegressive Integrated Moving Average (ARIMA) model. The pipeline is designed to download and preprocess the data, train and evaluate the models, and upload the results to Firebase. For more details, refer to the README.md file in the consumption-pipeline directory.
+- Generation and weather: [Solar Power Generation Data](https://www.kaggle.com/datasets/anikannal/solar-power-generation-data), 34 days from two plants in India, 2020
+- Consumption: [Household Electric Power Consumption](https://www.kaggle.com/datasets/uciml/electric-power-consumption-data-set), four years at one-minute intervals
 
-#### Solar Power Dashboard
-The Solar Power Dashboard is a web-based interface that allows users to monitor their energy usage and control the system remotely. It is built with React.js and has a backend on Firebase. The dashboard displays real-time data on power generation and consumption, as well as predictions for future energy usage. For more details, refer to the README.md file in the solar_power-dashboard directory.
+## Limits
 
-#### Quantum Machine Learning
-The Quantum Machine Learning work is a future work for the LSTM based forecasting. It is currently under development and aims to enhance the accuracy and efficiency of the forecasting models using quantum computing techniques. For more details, refer to the README.md file in the quantum-machine-learning directory.
+- This is a student prototype from 2023 and is no longer running. The weekly workflow ran from a separate repository, so this one holds the pipeline code but not the schedule.
+- The project report gives a forecasting accuracy without naming the metric or the test data, so this README doesn't repeat it.
+- The paper compares quantum and classical LSTMs on public solar datasets, in simulation. Its experiment code isn't in this repository.
+
+## License
+
+[MIT](LICENSE)
